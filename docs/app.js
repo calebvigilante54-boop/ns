@@ -18,7 +18,8 @@ const builtInCharacters = [
     category: "Sci-fi",
     categories: ["Sci-fi", "Romance"],
     theme: "cyber",
-    symbol: "⚙"
+    symbol: "⚙",
+    image: "./images/mira.svg"
   },
   {
     id: "elias",
@@ -31,7 +32,8 @@ const builtInCharacters = [
     category: "Fantasy",
     categories: ["Fantasy", "Romance"],
     theme: "fantasy",
-    symbol: "♫"
+    symbol: "♫",
+    image: "./images/elias.svg"
   },
   {
     id: "quinn",
@@ -44,7 +46,8 @@ const builtInCharacters = [
     category: "Mystery",
     categories: ["Mystery", "Romance"],
     theme: "mystery",
-    symbol: "⌕"
+    symbol: "⌕",
+    image: "./images/quinn.svg"
   },
   {
     id: "sora",
@@ -57,7 +60,22 @@ const builtInCharacters = [
     category: "Sci-fi",
     categories: ["Sci-fi", "Adventure"],
     theme: "space",
-    symbol: "✦"
+    symbol: "✦",
+    image: "./images/sora.svg"
+  },
+  {
+    id: "sophie-rain",
+    name: "Sophie Rain",
+    age: 24,
+    pronouns: "she/her",
+    tagline: "A fictional storm-chasing photographer",
+    persona: "an imaginative, upbeat photographer who travels to capture dramatic weather and quiet human moments; entirely fictional and not based on a real person",
+    appearance: "a clearly fictional 24-year-old adult woman with copper curls, hazel eyes, freckles, and a rain-blue jacket; an original illustrated design, not a depiction of a real person",
+    category: "Adventure",
+    categories: ["Adventure", "Romance"],
+    theme: "custom",
+    symbol: "☔",
+    image: "./images/sophie-rain.svg"
   }
 ];
 
@@ -151,7 +169,11 @@ function loadCharacters() {
       Number.isInteger(character.age) &&
       character.age >= 18 &&
       typeof character.persona === "string" &&
-      typeof character.appearance === "string"
+      typeof character.appearance === "string" &&
+      (!character.avatar ||
+        (typeof character.avatar === "string" &&
+          /^data:image\/(?:webp|png|jpeg);base64,/.test(character.avatar) &&
+          character.avatar.length <= 1_000_000))
     );
   } catch (error) {
     setStatus(`Could not load saved characters: ${error.message}`);
@@ -180,13 +202,20 @@ function makeCharacterCard(character) {
 
   const art = document.createElement("div");
   art.className = `character-card-art theme-${character.theme || "custom"}`;
+  const portrait = document.createElement("img");
+  portrait.className = "character-portrait";
+  portrait.src = character.avatar || character.image || "./images/custom.svg";
+  portrait.alt = `Illustrated portrait of ${character.name}, a fictional adult`;
+  portrait.loading = "lazy";
+  portrait.decoding = "async";
+  portrait.addEventListener("error", () => {
+    portrait.src = "./images/custom.svg";
+    portrait.alt = "Original placeholder portrait";
+  }, { once: true });
   const badge = document.createElement("span");
   badge.className = "art-badge";
   badge.textContent = character.category || "Custom";
-  const symbol = document.createElement("span");
-  symbol.className = "art-symbol";
-  symbol.textContent = character.symbol || character.name.trim().charAt(0).toUpperCase() || "✦";
-  art.append(badge, symbol);
+  art.append(portrait, badge);
 
   const body = document.createElement("div");
   body.className = "card-body";
@@ -292,7 +321,8 @@ function showView(viewName) {
 function updateChatCharacter(character) {
   elements.chatName.textContent = character.name;
   elements.chatTagline.textContent = `${character.age} · ${character.tagline || "Your story starts here"}`;
-  elements.chatAvatar.textContent = character.symbol || character.name.trim().charAt(0).toUpperCase() || "✦";
+  elements.chatAvatar.src = character.avatar || character.image || "./images/custom.svg";
+  elements.chatAvatar.alt = `Illustrated portrait of ${character.name}, a fictional adult`;
   elements.chatAvatar.className = `character-avatar avatar-${character.theme || "custom"}`;
   elements.characterSelect.value = character.id;
 }
@@ -712,13 +742,61 @@ async function generateNotebookImage(prompt) {
   addMessage("assistant", "Here is your generated image.", `data:image/png;base64,${encoded}`);
 }
 
-function createCustomCharacter(formData) {
+async function imageFileToDataURL(file) {
+  if (!file || file.size === 0) return "";
+  if (!file.type.startsWith("image/")) throw new Error("Choose an image file for the portrait.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("Portrait images must be smaller than 10 MB.");
+
+  const image = new Image();
+  const imageURL = URL.createObjectURL(file);
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = imageURL;
+    });
+  } catch {
+    URL.revokeObjectURL(imageURL);
+    if (image.naturalWidth > 12_000 || image.naturalHeight > 12_000 ||
+        image.naturalWidth * image.naturalHeight > 50_000_000) {
+      throw new Error("Portrait image dimensions are too large to process.");
+    }
+    throw new Error("This image could not be opened. Try a PNG, JPEG, or WebP file.");
+  }
+  URL.revokeObjectURL(imageURL);
+  const size = 512;
+  const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser could not prepare the portrait image.");
+  context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.82));
+  if (!blob) throw new Error("Your browser could not compress the portrait image.");
+  const dataURL = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Your browser could not save the portrait image."));
+    reader.readAsDataURL(blob);
+  });
+  if (dataURL.length > 1_000_000) {
+    throw new Error("This portrait is still too large after resizing. Choose a simpler image.");
+  }
+  return dataURL;
+}
+
+async function createCustomCharacter(formData) {
   const name = String(formData.get("name") || "").trim();
   const age = Number(formData.get("age"));
   const pronouns = String(formData.get("pronouns") || "").trim() || "they/them";
   const tagline = String(formData.get("tagline") || "").trim() || "Your custom character";
   const persona = String(formData.get("persona") || "").trim();
   const appearance = String(formData.get("appearance") || "").trim();
+  const avatar = await imageFileToDataURL(formData.get("avatarFile"));
   if (!name || !Number.isInteger(age) || age < 18 || age > 100 || !persona || !appearance) {
     throw new Error("Add a name, an age from 18 to 100, a persona, and an appearance.");
   }
@@ -733,7 +811,8 @@ function createCustomCharacter(formData) {
     category: "Custom",
     categories: ["Custom"],
     theme: "custom",
-    symbol: name.trim().charAt(0).toUpperCase()
+    symbol: name.trim().charAt(0).toUpperCase(),
+    ...(avatar ? { avatar } : {})
   };
   const updated = [...customCharacters, character];
   localStorage.setItem(CHARACTER_STORAGE_KEY, JSON.stringify(updated));
@@ -752,10 +831,13 @@ elements.characterSelect.addEventListener("change", () => {
   openCharacter(elements.characterSelect.value);
 });
 
-elements.characterForm.addEventListener("submit", (event) => {
+elements.characterForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const submitButton = elements.characterForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  elements.characterSaveStatus.textContent = "Saving your character…";
   try {
-    const character = createCustomCharacter(new FormData(elements.characterForm));
+    const character = await createCustomCharacter(new FormData(elements.characterForm));
     renderCharacters();
     renderDiscovery();
     renderMyCharacters();
@@ -764,6 +846,8 @@ elements.characterForm.addEventListener("submit", (event) => {
     elements.characterSaveStatus.textContent = `${character.name} was saved in this browser.`;
   } catch (error) {
     elements.characterSaveStatus.textContent = error.message;
+  } finally {
+    submitButton.disabled = false;
   }
 });
 

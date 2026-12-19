@@ -94,6 +94,10 @@
           <label>Appearance for images
             <textarea name="appearance" rows="3" maxlength="1200" placeholder="Describe this fictional adult's appearance" required></textarea>
           </label>
+          <label>Portrait image (optional)
+            <input name="avatarFile" type="file" accept="image/*">
+          </label>
+          <p class="muted small">Portraits stay in this browser and are resized before saving. Without an upload, the character uses an original placeholder portrait.</p>
           <button class="button secondary" type="submit">Save character</button>
           <p class="muted small">Profiles are saved only in this browser. Keep characters fictional and adult.</p>
         </form>
@@ -105,7 +109,7 @@
       <div class="chat-heading">
         <button id="backToDiscover" class="back-button" type="button"><span aria-hidden="true">←</span> Discover</button>
         <div class="chat-character">
-          <span id="chatAvatar" class="character-avatar avatar-mira" aria-hidden="true">M</span>
+          <img id="chatAvatar" class="character-avatar avatar-mira" src="./images/mira.svg" alt="">
           <div><h1 id="chatName">Mira</h1><p id="chatTagline" class="muted">A playful cyberpunk mechanic</p></div>
         </div>
         <div class="chat-tools">
