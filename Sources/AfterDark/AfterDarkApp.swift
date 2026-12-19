@@ -394,15 +394,15 @@ private struct AppRootView: View {
             Text("The app uses your provider-approved generation key. Approval defaults to a $1 budget and 7-day expiry; you can review or change both before approving.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            if let deviceCode {
+            if let activeCode = deviceCode {
                 HStack {
-                    Text(deviceCode.userCode)
+                    Text(activeCode.userCode)
                         .font(.system(.title3, design: .monospaced).bold())
                         .textSelection(.enabled)
                     Spacer()
                     Button("Open approval page") {
                         UIApplication.shared.open(
-                            deviceCode.verificationURIComplete ?? deviceCode.verificationURI
+                            activeCode.verificationURIComplete ?? activeCode.verificationURI
                         )
                     }
                     .buttonStyle(.bordered)
