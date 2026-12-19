@@ -1,0 +1,23 @@
+name: AfterDark
+options:
+  bundleIdPrefix: com.calebvigilante54
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  AfterDark:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/AfterDark
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.calebvigilante54.afterdark
+        PRODUCT_NAME: AfterDark
+        INFOPLIST_KEY_CFBundleDisplayName: AfterDark
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
