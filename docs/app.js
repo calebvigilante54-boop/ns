@@ -5,6 +5,7 @@ const CHARACTER_STORAGE_KEY = "afterdark-web-characters";
 const TOKEN_STORAGE_KEY = "afterdark-web-pollinations-token";
 const NOTEBOOK_URL_STORAGE_KEY = "afterdark-notebook-url";
 const NOTEBOOK_TOKEN_STORAGE_KEY = "afterdark-notebook-token";
+const PORTRAIT_OVERRIDES_STORAGE_KEY = "afterdark-character-portrait-overrides";
 
 const builtInCharacters = [
   {
@@ -146,6 +147,7 @@ const elements = {
 let token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
 let freeTextModels = [];
 let customCharacters = loadCharacters();
+let portraitOverrides = loadPortraitOverrides();
 let activeCharacterId = localStorage.getItem("afterdark-web-character") || "mira";
 let conversation = [];
 let busy = false;
@@ -160,6 +162,29 @@ const categories = ["For you", "Romance", "Fantasy", "Sci-fi", "Mystery", "Adven
 
 function allCharacters() {
   return [...builtInCharacters, ...customCharacters];
+}
+
+function characterPortrait(character) {
+  return portraitOverrides[character.id] || character.avatar || character.image || "./images/custom.svg";
+}
+
+function loadPortraitOverrides() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PORTRAIT_OVERRIDES_STORAGE_KEY) || "{}");
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+      throw new Error("Saved portrait overrides must be an object.");
+    }
+    return Object.fromEntries(
+      Object.entries(saved).filter(([, image]) =>
+        typeof image === "string" &&
+        /^data:image\/(?:webp|png|jpeg);base64,/.test(image) &&
+        image.length <= 1_000_000
+      )
+    );
+  } catch (error) {
+    setStatus(`Could not load saved portraits: ${error.message}`);
+    return {};
+  }
 }
 
 function currentCharacter() {
@@ -212,7 +237,7 @@ function makeCharacterCard(character) {
   art.className = `character-card-art theme-${character.theme || "custom"}`;
   const portrait = document.createElement("img");
   portrait.className = "character-portrait";
-  portrait.src = character.avatar || character.image || "./images/custom.svg";
+  portrait.src = characterPortrait(character);
   portrait.alt = `Illustrated portrait of ${character.name}, a fictional adult`;
   portrait.loading = "lazy";
   portrait.decoding = "async";
@@ -223,7 +248,36 @@ function makeCharacterCard(character) {
   const badge = document.createElement("span");
   badge.className = "art-badge";
   badge.textContent = character.category || "Custom";
-  art.append(portrait, badge);
+  const portraitPicker = document.createElement("label");
+  portraitPicker.className = "portrait-picker";
+  const portraitPickerText = document.createElement("span");
+  const hasCustomPortrait = Boolean(portraitOverrides[character.id] || character.avatar || character.image);
+  portraitPickerText.textContent = hasCustomPortrait ? "Change image" : "Add image";
+  const portraitInput = document.createElement("input");
+  portraitInput.type = "file";
+  portraitInput.accept = "image/*";
+  portraitInput.setAttribute("aria-label", `${hasCustomPortrait ? "Change" : "Add"} portrait for ${character.name}`);
+  portraitInput.addEventListener("change", async () => {
+    const file = portraitInput.files?.[0];
+    if (!file) return;
+    portraitPickerText.textContent = "Saving…";
+    portraitInput.disabled = true;
+    try {
+      const avatar = await imageFileToDataURL(file);
+      if (!avatar) throw new Error("Choose an image file for the portrait.");
+      const updated = { ...portraitOverrides, [character.id]: avatar };
+      localStorage.setItem(PORTRAIT_OVERRIDES_STORAGE_KEY, JSON.stringify(updated));
+      portraitOverrides = updated;
+      renderDiscovery();
+      renderMyCharacters();
+      if (currentCharacter().id === character.id) updateChatCharacter(character);
+    } catch (error) {
+      portraitPickerText.textContent = error.message;
+      portraitInput.disabled = false;
+    }
+  });
+  portraitPicker.append(portraitPickerText, portraitInput);
+  art.append(portrait, badge, portraitPicker);
 
   const body = document.createElement("div");
   body.className = "card-body";
@@ -329,7 +383,7 @@ function showView(viewName) {
 function updateChatCharacter(character) {
   elements.chatName.textContent = character.name;
   elements.chatTagline.textContent = `${character.age} · ${character.tagline || "Your story starts here"}`;
-  elements.chatAvatar.src = character.avatar || character.image || "./images/custom.svg";
+  elements.chatAvatar.src = characterPortrait(character);
   elements.chatAvatar.alt = `Illustrated portrait of ${character.name}, a fictional adult`;
   elements.chatAvatar.className = `character-avatar avatar-${character.theme || "custom"}`;
   elements.characterSelect.value = character.id;
@@ -731,7 +785,7 @@ async function sendChat(prompt) {
 
 function generateFreeImage(prompt) {
   const character = currentCharacter();
-  const imagePrompt = `A clearly adult fictional character, age ${character.age}. ${character.appearance}. Scene requested: ${prompt}`;
+  const imagePrompt = `A clearly adult fictional character, age ${character.age}. Match these defining visual traits: ${character.appearance}. Scene requested: ${prompt}`;
   const url = new URL(`${CLASSIC_IMAGE_ORIGIN}/prompt/${encodeURIComponent(imagePrompt)}`);
   url.searchParams.set("width", "768");
   url.searchParams.set("height", "768");
@@ -742,12 +796,34 @@ function generateFreeImage(prompt) {
   return url.toString();
 }
 
+function currentPortraitReference() {
+  const image = elements.chatAvatar;
+  if (!image.complete || !image.naturalWidth) {
+    throw new Error("The character portrait is still loading. Try again in a moment.");
+  }
+  const size = 512;
+  const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Your browser could not prepare the character portrait.");
+  context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+  return canvas.toDataURL("image/jpeg", 0.84);
+}
+
 async function generateNotebookImage(prompt) {
   const character = currentCharacter();
-  const imagePrompt = `A clearly adult fictional character, age ${character.age}. ${character.appearance}. Scene requested: ${prompt}`;
+  const imagePrompt = `A clearly adult fictional character, age ${character.age}. Preserve the same face, hair, eye color, and defining features from the supplied character portrait. ${character.appearance}. Scene requested: ${prompt}`;
   const data = await notebookRequest("/v1/images/generations", {
     method: "POST",
-    body: JSON.stringify({ prompt: imagePrompt, size: "512x512" })
+    body: JSON.stringify({
+      prompt: imagePrompt,
+      size: "512x512",
+      reference_image: currentPortraitReference()
+    })
   });
   const encoded = data.data?.[0]?.b64_json;
   if (typeof encoded !== "string" || !encoded) throw new Error("The notebook returned no image.");
@@ -920,7 +996,7 @@ elements.imageButton.addEventListener("click", async () => {
   if (notebookConnected) {
     elements.prompt.value = "";
     setBusy(true);
-    setStatus("Generating an image on the notebook GPU…");
+    setStatus(`Generating with ${currentCharacter().name}'s portrait as a reference on the notebook GPU…`);
     try {
       await generateNotebookImage(prompt);
       setStatus("Image generated by the notebook.");
@@ -942,7 +1018,7 @@ elements.imageButton.addEventListener("click", async () => {
       refreshControls();
       if (!busy) setStatus("Ready.");
     }, 45_000);
-    setStatus("Image requested. The free classic service is rate-limited to about one image per 45 seconds per IP.");
+    setStatus("Image requested. This free service follows the character description; connect the notebook AI to use the portrait as a visual reference.");
   } catch (error) {
     setStatus(error.message);
   }

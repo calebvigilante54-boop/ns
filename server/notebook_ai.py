@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import binascii
 import gc
 import hmac
 import io
@@ -10,10 +11,11 @@ import time
 from typing import Any
 
 import torch
-from diffusers import DiffusionPipeline
+from diffusers import AutoPipelineForImage2Image, DiffusionPipeline
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from PIL import Image, ImageOps, UnidentifiedImageError
+from pydantic import BaseModel, Field
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 TEXT_MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
@@ -52,6 +54,7 @@ class ChatRequest(BaseModel):
 class ImageRequest(BaseModel):
     prompt: str
     size: str = "512x512"
+    reference_image: str | None = Field(default=None, max_length=2_000_000)
 
 
 def _authorize(authorization: str | None) -> None:
@@ -100,13 +103,15 @@ def _load_language_model() -> None:
     _active_model = "text"
 
 
-def _load_image_pipeline() -> None:
+def _load_image_pipeline(use_reference: bool) -> None:
     global _image_pipeline, _active_model
     _require_gpu()
-    if _active_model == "image" and _image_pipeline is not None:
+    model_mode = "image-reference" if use_reference else "image"
+    if _active_model == model_mode and _image_pipeline is not None:
         return
     _clear_models()
-    _image_pipeline = DiffusionPipeline.from_pretrained(
+    pipeline_type = AutoPipelineForImage2Image if use_reference else DiffusionPipeline
+    _image_pipeline = pipeline_type.from_pretrained(
         IMAGE_MODEL_ID,
         torch_dtype=torch.float16,
         variant="fp16",
@@ -114,7 +119,7 @@ def _load_image_pipeline() -> None:
     )
     _image_pipeline.to("cuda")
     _image_pipeline.enable_attention_slicing()
-    _active_model = "image"
+    _active_model = model_mode
 
 
 def _generate_chat(messages: list[dict[str, Any]], max_tokens: int, temperature: float, top_p: float) -> str:
@@ -186,8 +191,35 @@ def _run_chat(messages: list[dict[str, Any]], max_tokens: int, temperature: floa
         return _generate_chat(messages, max_tokens, temperature, top_p)
 
 
-def _generate_image(prompt: str, size: str) -> str:
-    _load_image_pipeline()
+def _decode_reference_image(data_url: str, size: tuple[int, int]) -> Image.Image:
+    if len(data_url) > 2_000_000:
+        raise HTTPException(status_code=413, detail="The character portrait is too large to use as a reference.")
+    header, separator, payload = data_url.partition(",")
+    allowed_headers = {
+        "data:image/jpeg;base64",
+        "data:image/png;base64",
+        "data:image/webp;base64",
+    }
+    if not separator or header not in allowed_headers:
+        raise HTTPException(status_code=400, detail="Use a JPEG, PNG, or WebP character portrait.")
+    try:
+        image_bytes = base64.b64decode(payload, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="The character portrait data is invalid.") from None
+    if len(image_bytes) > 1_500_000:
+        raise HTTPException(status_code=413, detail="The character portrait is too large to use as a reference.")
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            if source.width > 12_000 or source.height > 12_000 or source.width * source.height > 50_000_000:
+                raise HTTPException(status_code=400, detail="The character portrait dimensions are too large.")
+            source.load()
+            image = ImageOps.exif_transpose(source).convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        raise HTTPException(status_code=400, detail="The character portrait could not be decoded.") from None
+    return ImageOps.fit(image, size)
+
+
+def _generate_image(prompt: str, size: str, reference_image: str | None) -> str:
     dimensions = {
         "512x512": (512, 512),
         "512x768": (512, 768),
@@ -196,18 +228,27 @@ def _generate_image(prompt: str, size: str) -> str:
     if size not in dimensions:
         raise HTTPException(status_code=400, detail="Choose a supported 512-pixel image size.")
     width, height = dimensions[size]
-    request_prompt = (
-        "A clearly adult fictional character, age 18 or older. "
-        f"{prompt.strip()}"
-    )
-    result = _image_pipeline(
-        prompt=request_prompt,
-        negative_prompt="minor, child, underage, non-consensual, real person",
-        width=width,
-        height=height,
-        num_inference_steps=4,
-        guidance_scale=0.0,
-    )
+    reference = _decode_reference_image(reference_image, (width, height)) if reference_image else None
+    _load_image_pipeline(use_reference=reference is not None)
+    request_prompt = "A clearly adult fictional character, age 18 or older. " + prompt.strip()
+    generation_options = {
+        "prompt": request_prompt,
+        "negative_prompt": "minor, child, underage, non-consensual, real person",
+        "num_inference_steps": 4,
+        "guidance_scale": 0.0,
+    }
+    if reference is not None:
+        result = _image_pipeline(
+            **generation_options,
+            image=reference,
+            strength=0.55,
+        )
+    else:
+        result = _image_pipeline(
+            **generation_options,
+            width=width,
+            height=height,
+        )
     flags = getattr(result, "nsfw_content_detected", None)
     if flags and flags[0]:
         raise HTTPException(status_code=400, detail="The model's safety checker rejected this image.")
@@ -216,9 +257,9 @@ def _generate_image(prompt: str, size: str) -> str:
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
 
-def _run_image(prompt: str, size: str) -> str:
+def _run_image(prompt: str, size: str, reference_image: str | None) -> str:
     with _generation_lock:
-        return _generate_image(prompt, size)
+        return _generate_image(prompt, size, reference_image)
 
 
 @app.get("/health")
@@ -269,7 +310,12 @@ async def image_generations(
     _authorize(authorization)
     if not request.prompt.strip() or len(request.prompt) > 3000:
         raise HTTPException(status_code=400, detail="Image prompts must be 1–3000 characters.")
-    image_b64 = await asyncio.to_thread(_run_image, request.prompt, request.size)
+    image_b64 = await asyncio.to_thread(
+        _run_image,
+        request.prompt,
+        request.size,
+        request.reference_image,
+    )
     return {
         "created": int(time.time()),
         "data": [{"b64_json": image_b64}],

@@ -177,6 +177,9 @@ button { color: inherit; }
 .character-card-art.theme-custom { background: radial-gradient(circle at 50% 60%, rgba(239,165,215,.19), transparent 30%), linear-gradient(145deg, #563c52, #2d2942 65%, #263a4a); }
 .character-portrait { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 30%; }
 .art-badge { position: absolute; z-index: 1; top: 12px; left: 12px; border: 1px solid rgba(255,255,255,.17); border-radius: 999px; background: rgba(17,14,22,.58); color: #fff; padding: 5px 9px; font-size: .67rem; font-weight: 700; backdrop-filter: blur(10px); }
+.portrait-picker { position: absolute; z-index: 1; right: 10px; bottom: 10px; max-width: calc(100% - 20px); overflow: hidden; border: 1px solid rgba(255,255,255,.22); border-radius: 8px; background: rgba(18,15,23,.78); color: #fff; padding: 7px 10px; font-size: .68rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; backdrop-filter: blur(8px); }
+.portrait-picker:hover { background: rgba(72,48,76,.94); }
+.portrait-picker input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 .card-body { padding: 14px; }
 .card-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .card-title-row h3 { overflow: hidden; margin: 0; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
