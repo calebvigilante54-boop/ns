@@ -280,8 +280,63 @@ private struct ChatCompletionRequest: Encodable {
     let max_tokens = 600
 }
 
+private struct ChatCharacter: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let age: Int
+    let pronouns: String
+    let tagline: String
+    let personality: String
+    let appearance: String
+    let symbol: String
+
+    static let choices = [
+        ChatCharacter(
+            id: "mira",
+            name: "Mira",
+            age: 25,
+            pronouns: "she/her",
+            tagline: "A playful cyberpunk mechanic",
+            personality: "clever, playful, resourceful, and fiercely loyal",
+            appearance: "a fictional 25-year-old adult woman with a short dark bob, teal highlights, and a practical jacket",
+            symbol: "gearshape.2.fill"
+        ),
+        ChatCharacter(
+            id: "elias",
+            name: "Elias",
+            age: 28,
+            pronouns: "he/him",
+            tagline: "A warm-hearted fantasy bard",
+            personality: "charming, thoughtful, romantic, and attentive",
+            appearance: "a fictional 28-year-old adult man with wavy auburn hair, kind green eyes, and a travel-worn bard's coat",
+            symbol: "music.note"
+        ),
+        ChatCharacter(
+            id: "quinn",
+            name: "Quinn",
+            age: 27,
+            pronouns: "they/them",
+            tagline: "A witty paranormal detective",
+            personality: "observant, curious, dry-humored, and quietly kind",
+            appearance: "a fictional 27-year-old adult with short silver hair, hazel eyes, and a dark detective's coat",
+            symbol: "sparkle.magnifyingglass"
+        ),
+        ChatCharacter(
+            id: "sora",
+            name: "Sora",
+            age: 26,
+            pronouns: "she/her",
+            tagline: "A daring deep-space pilot",
+            personality: "bold, curious, quick-witted, and adventurous",
+            appearance: "a fictional 26-year-old adult woman with long black hair, amber eyes, and a sleek pilot jacket",
+            symbol: "airplane"
+        )
+    ]
+}
+
 private struct AppRootView: View {
     @AppStorage("afterdark-adult-confirmed") private var adultConfirmed = false
+    @AppStorage("afterdark-character-id") private var selectedCharacterID = ChatCharacter.choices[0].id
     @State private var token: String?
     @State private var messages: [ChatMessage] = []
     @State private var draft = ""
@@ -295,10 +350,19 @@ private struct AppRootView: View {
     @State private var deviceCode: DeviceAuthorization?
     @State private var authTask: Task<Void, Never>?
     @State private var errorMessage: String?
+    @State private var isCharacterPickerPresented = false
+    @State private var isCharacterResetConfirmationPresented = false
 
-    private let systemPrompt = """
-    You are an adult-oriented fictional roleplay chatbot. All characters are explicitly fictional, consenting adults aged 18 or older. Do not sexualize minors or non-consenting real people. Follow applicable provider safety policies, and refuse requests that violate them.
-    """
+    private var selectedCharacter: ChatCharacter {
+        ChatCharacter.choices.first(where: { $0.id == selectedCharacterID }) ?? ChatCharacter.choices[0]
+    }
+
+    private var systemPrompt: String {
+        """
+        You are \(selectedCharacter.name), a fictional \(selectedCharacter.age)-year-old adult (\(selectedCharacter.pronouns)). Your character is \(selectedCharacter.personality). Stay in character while responding naturally.
+        All characters are fictional, consenting adults aged 18 or older. Do not sexualize minors or non-consenting real people. Follow applicable provider safety policies, and refuse requests that violate them.
+        """
+    }
 
     var body: some View {
         Group {
@@ -321,6 +385,23 @@ private struct AppRootView: View {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "Unknown error")
+        }
+        .sheet(isPresented: $isCharacterPickerPresented) {
+            CharacterPickerView(selectedCharacterID: selectedCharacter.id) { character in
+                selectedCharacterID = character.id
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .confirmationDialog(
+            "Changing characters starts a fresh chat. Your current chat will be cleared.",
+            isPresented: $isCharacterResetConfirmationPresented,
+            titleVisibility: .visible
+        ) {
+            Button("Start fresh and choose a character", role: .destructive) {
+                messages.removeAll()
+                isCharacterPickerPresented = true
+            }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -363,28 +444,62 @@ private struct AppRootView: View {
     }
 
     private var header: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("AfterDark")
-                    .font(.title2.bold())
-                Text(token == nil ? "Connect to start chatting" : "Fictional adult chat")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if token != nil {
-                Button {
-                    Keychain.delete()
-                    token = nil
-                    messages.removeAll()
-                } label: {
-                    Image(systemName: "rectangle.portrait.and.arrow.right")
-                        .font(.title3)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("AfterDark")
+                        .font(.title2.bold())
+                    Text(token == nil ? "Connect to start chatting" : "Fictional adult chat")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .accessibilityLabel("Disconnect provider account")
+                Spacer()
+                if token != nil {
+                    Button {
+                        Keychain.delete()
+                        token = nil
+                        messages.removeAll()
+                    } label: {
+                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                            .font(.title3)
+                    }
+                    .accessibilityLabel("Disconnect provider account")
+                }
             }
+
+            Button(action: requestCharacterChange) {
+                HStack(spacing: 10) {
+                    Image(systemName: selectedCharacter.symbol)
+                        .font(.title3)
+                        .foregroundStyle(.pink)
+                        .frame(width: 32)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(selectedCharacter.name) · \(selectedCharacter.age)")
+                            .font(.subheadline.bold())
+                        Text(selectedCharacter.tagline)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Label("Choose", systemImage: "chevron.down")
+                        .font(.caption.bold())
+                        .foregroundStyle(.pink)
+                }
+                .padding(10)
+                .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Choose character. Current character: \(selectedCharacter.name)")
         }
         .padding()
+    }
+
+    private func requestCharacterChange() {
+        if messages.isEmpty {
+            isCharacterPickerPresented = true
+        } else {
+            isCharacterResetConfirmationPresented = true
+        }
     }
 
     private var connectionPanel: some View {
@@ -478,7 +593,7 @@ private struct AppRootView: View {
             ScrollView {
                 LazyVStack(spacing: 14) {
                     if messages.isEmpty {
-                        Text("Say hello, or describe an image to create.")
+                        Text("Chat with \(selectedCharacter.name), or describe an image to create.")
                             .foregroundStyle(.secondary)
                             .padding(.top, 40)
                     }
@@ -657,7 +772,8 @@ private struct AppRootView: View {
             components.scheme = "https"
             components.host = "gen.pollinations.ai"
             let pathCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-            guard let encodedPrompt = prompt.addingPercentEncoding(withAllowedCharacters: pathCharacters) else {
+            let imagePrompt = "\(selectedCharacter.appearance). Scene: \(prompt)"
+            guard let encodedPrompt = imagePrompt.addingPercentEncoding(withAllowedCharacters: pathCharacters) else {
                 throw AppError.message("The image prompt could not be encoded.")
             }
             components.percentEncodedPath = "/image/\(encodedPrompt)"
@@ -701,6 +817,81 @@ private struct AppRootView: View {
             if !text.isEmpty { return text }
         }
         throw AppError.message("The selected model returned no text.")
+    }
+}
+
+private struct CharacterPickerView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let selectedCharacterID: String
+    let onSelect: (ChatCharacter) -> Void
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    Text("Choose who you want to chat with. Each character is fictional and an adult.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    ForEach(ChatCharacter.choices) { character in
+                        Button {
+                            onSelect(character)
+                            dismiss()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: character.symbol)
+                                    .font(.title2)
+                                    .foregroundStyle(.pink)
+                                    .frame(width: 42, height: 42)
+                                    .background(.pink.opacity(0.12), in: Circle())
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("\(character.name), \(character.age)")
+                                            .font(.headline)
+                                        Text(character.pronouns)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        if character.id == selectedCharacterID {
+                                            Image(systemName: "checkmark.circle.fill")
+                                                .foregroundStyle(.pink)
+                                        }
+                                    }
+                                    Text(character.tagline)
+                                        .font(.subheadline)
+                                    Text(character.personality.capitalized)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(12)
+                            .background(
+                                character.id == selectedCharacterID
+                                    ? Color.pink.opacity(0.16)
+                                    : Color.white.opacity(0.06),
+                                in: RoundedRectangle(cornerRadius: 14)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding()
+            }
+            .background(Color(red: 0.055, green: 0.045, blue: 0.075).ignoresSafeArea())
+            .navigationTitle("Characters")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
     }
 }
 

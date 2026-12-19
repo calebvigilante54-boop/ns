@@ -2,6 +2,8 @@
 
 AfterDark is an 18+ SwiftUI chat app for fictional adult roleplay and image generation. It builds an **unsigned iOS IPA** with GitHub Actions; install it with a compatible sideloading tool. An unsigned IPA is not installable by tapping it on an iPhone and is not an App Store build.
 
+Choose from four fictional adult characters—Mira, Elias, Quinn, or Sora. The selected character guides chat replies and image prompts. Changing characters after a conversation starts asks for confirmation and begins a fresh chat.
+
 ## Build and download
 
 1. Open the **Actions** tab and run **Build unsigned iOS IPA** (or push a change to `main`).
