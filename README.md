@@ -4,7 +4,7 @@ AfterDark is an 18+ SwiftUI chat app for fictional adult roleplay and image gene
 
 Choose from four fictional adult characters—Mira, Elias, Quinn, or Sora—or create your own with a name, adult age, persona, and image appearance. Custom character profiles are saved on the device. The selected character guides chat replies and image prompts. Changing characters after a conversation starts asks for confirmation and begins a fresh chat.
 
-The companion website source lives in `docs/`; the Pages workflow deploys it when GitHub Pages is enabled for the repository. It supports free classic image generation without sign-in (rate-limited by the provider) and chat with free-eligible models through Pollinations Pay. Chat requests use a $0 generation budget, but a provider account and available Quest/free balance may still be required. Alternatively, connect the website to the self-hosted notebook backend described below to run open-weight chat and image models on a Colab or Kaggle GPU.
+The companion website source lives in `docs/`; the Pages workflow deploys it when GitHub Pages is enabled for the repository. Browse and search fictional adult characters by category, create your own profiles, and start a dedicated chat with your selection. It supports free classic image generation without sign-in (rate-limited by the provider) and chat with free-eligible models through Pollinations Pay. Chat requests use a $0 generation budget, but a provider account and available Quest/free balance may still be required. Alternatively, connect the website to the self-hosted notebook backend described below to run open-weight chat and image models on a Colab or Kaggle GPU.
 
 ## Run your own website models
 

@@ -14,7 +14,11 @@ const builtInCharacters = [
     pronouns: "she/her",
     tagline: "A playful cyberpunk mechanic",
     persona: "clever, playful, resourceful, and fiercely loyal",
-    appearance: "a fictional 25-year-old adult woman with a short dark bob, teal highlights, and a practical jacket"
+    appearance: "a fictional 25-year-old adult woman with a short dark bob, teal highlights, and a practical jacket",
+    category: "Sci-fi",
+    categories: ["Sci-fi", "Romance"],
+    theme: "cyber",
+    symbol: "⚙"
   },
   {
     id: "elias",
@@ -23,7 +27,11 @@ const builtInCharacters = [
     pronouns: "he/him",
     tagline: "A warm-hearted fantasy bard",
     persona: "charming, thoughtful, romantic, and attentive",
-    appearance: "a fictional 28-year-old adult man with wavy auburn hair, kind green eyes, and a travel-worn bard's coat"
+    appearance: "a fictional 28-year-old adult man with wavy auburn hair, kind green eyes, and a travel-worn bard's coat",
+    category: "Fantasy",
+    categories: ["Fantasy", "Romance"],
+    theme: "fantasy",
+    symbol: "♫"
   },
   {
     id: "quinn",
@@ -32,7 +40,11 @@ const builtInCharacters = [
     pronouns: "they/them",
     tagline: "A witty paranormal detective",
     persona: "observant, curious, dry-humored, and quietly kind",
-    appearance: "a fictional 27-year-old adult with short silver hair, hazel eyes, and a dark detective's coat"
+    appearance: "a fictional 27-year-old adult with short silver hair, hazel eyes, and a dark detective's coat",
+    category: "Mystery",
+    categories: ["Mystery", "Romance"],
+    theme: "mystery",
+    symbol: "⌕"
   },
   {
     id: "sora",
@@ -41,7 +53,11 @@ const builtInCharacters = [
     pronouns: "she/her",
     tagline: "A daring deep-space pilot",
     persona: "bold, curious, quick-witted, and adventurous",
-    appearance: "a fictional 26-year-old adult woman with long black hair, amber eyes, and a sleek pilot jacket"
+    appearance: "a fictional 26-year-old adult woman with long black hair, amber eyes, and a sleek pilot jacket",
+    category: "Sci-fi",
+    categories: ["Sci-fi", "Adventure"],
+    theme: "space",
+    symbol: "✦"
   }
 ];
 
@@ -49,6 +65,32 @@ const elements = {
   ageGate: document.querySelector("#ageGate"),
   confirmAge: document.querySelector("#confirmAge"),
   app: document.querySelector("#app"),
+  brandHome: document.querySelector("#brandHome"),
+  navDiscover: document.querySelector("#navDiscover"),
+  navCharacters: document.querySelector("#navCharacters"),
+  navSettings: document.querySelector("#navSettings"),
+  discoverView: document.querySelector("#discoverView"),
+  charactersView: document.querySelector("#charactersView"),
+  chatView: document.querySelector("#chatView"),
+  settingsView: document.querySelector("#settingsView"),
+  characterSearch: document.querySelector("#characterSearch"),
+  categoryFilters: document.querySelector("#categoryFilters"),
+  characterGrid: document.querySelector("#characterGrid"),
+  myCharacterGrid: document.querySelector("#myCharacterGrid"),
+  discoverTitle: document.querySelector("#discoverTitle"),
+  resultCount: document.querySelector("#resultCount"),
+  noCharacters: document.querySelector("#noCharacters"),
+  emptyCharacters: document.querySelector("#emptyCharacters"),
+  characterCreator: document.querySelector("#characterCreator"),
+  characterSaveStatus: document.querySelector("#characterSaveStatus"),
+  createFromDiscover: document.querySelector("#createFromDiscover"),
+  createFromCharacters: document.querySelector("#createFromCharacters"),
+  createFromEmpty: document.querySelector("#createFromEmpty"),
+  backToDiscover: document.querySelector("#backToDiscover"),
+  openSettingsFromChat: document.querySelector("#openSettingsFromChat"),
+  chatName: document.querySelector("#chatName"),
+  chatTagline: document.querySelector("#chatTagline"),
+  chatAvatar: document.querySelector("#chatAvatar"),
   characterSelect: document.querySelector("#characterSelect"),
   characterForm: document.querySelector("#characterForm"),
   modelSelect: document.querySelector("#modelSelect"),
@@ -86,6 +128,9 @@ let imageCooldownUntil = 0;
 let notebookURL = sessionStorage.getItem(NOTEBOOK_URL_STORAGE_KEY);
 let notebookToken = sessionStorage.getItem(NOTEBOOK_TOKEN_STORAGE_KEY);
 let notebookConnected = false;
+let activeCategory = "For you";
+
+const categories = ["For you", "Romance", "Fantasy", "Sci-fi", "Mystery", "Adventure", "Custom"];
 
 function allCharacters() {
   return [...builtInCharacters, ...customCharacters];
@@ -127,6 +172,161 @@ function renderCharacters() {
     activeCharacterId = builtInCharacters[0].id;
   }
   elements.characterSelect.value = activeCharacterId;
+}
+
+function makeCharacterCard(character) {
+  const card = document.createElement("article");
+  card.className = "character-card";
+
+  const art = document.createElement("div");
+  art.className = `character-card-art theme-${character.theme || "custom"}`;
+  const badge = document.createElement("span");
+  badge.className = "art-badge";
+  badge.textContent = character.category || "Custom";
+  const symbol = document.createElement("span");
+  symbol.className = "art-symbol";
+  symbol.textContent = character.symbol || character.name.trim().charAt(0).toUpperCase() || "✦";
+  art.append(badge, symbol);
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+  const titleRow = document.createElement("div");
+  titleRow.className = "card-title-row";
+  const title = document.createElement("h3");
+  title.textContent = character.name;
+  const age = document.createElement("span");
+  age.className = "card-age";
+  age.textContent = `${character.age}`;
+  titleRow.append(title, age);
+
+  const tagline = document.createElement("p");
+  tagline.className = "card-tagline";
+  tagline.textContent = character.tagline || "A character waiting for a story";
+
+  const footer = document.createElement("div");
+  footer.className = "card-footer";
+  const category = document.createElement("span");
+  category.className = "card-category";
+  category.textContent = character.category || "Your character";
+  const start = document.createElement("button");
+  start.type = "button";
+  start.className = "card-chat";
+  start.textContent = "Chat →";
+  start.addEventListener("click", () => openCharacter(character.id));
+  footer.append(category, start);
+  body.append(titleRow, tagline, footer);
+  card.append(art, body);
+  return card;
+}
+
+function renderFilters() {
+  elements.categoryFilters.replaceChildren();
+  for (const category of categories) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `filter-chip${category === activeCategory ? " active" : ""}`;
+    button.textContent = category;
+    button.setAttribute("aria-pressed", String(category === activeCategory));
+    button.addEventListener("click", () => {
+      activeCategory = category;
+      renderFilters();
+      renderDiscovery();
+    });
+    elements.categoryFilters.append(button);
+  }
+}
+
+function renderDiscovery() {
+  const query = elements.characterSearch.value.trim().toLowerCase();
+  const characters = allCharacters().filter((character) => {
+    const searchable = [
+      character.name,
+      character.tagline,
+      character.persona,
+      character.category,
+      ...(character.categories || [])
+    ].join(" ").toLowerCase();
+    const matchesSearch = !query || searchable.includes(query);
+    const matchesCategory =
+      activeCategory === "For you" ||
+      (activeCategory === "Custom"
+        ? customCharacters.some((custom) => custom.id === character.id)
+        : (character.categories || [character.category]).includes(activeCategory));
+    return matchesSearch && matchesCategory;
+  });
+  elements.characterGrid.replaceChildren(...characters.map(makeCharacterCard));
+  elements.resultCount.textContent = `${characters.length} ${characters.length === 1 ? "character" : "characters"}`;
+  elements.noCharacters.hidden = characters.length > 0;
+  elements.discoverTitle.textContent = activeCategory === "For you" ? "Explore characters" : activeCategory;
+}
+
+function renderMyCharacters() {
+  elements.myCharacterGrid.replaceChildren(...customCharacters.map(makeCharacterCard));
+  elements.emptyCharacters.hidden = customCharacters.length > 0;
+  elements.myCharacterGrid.hidden = customCharacters.length === 0;
+}
+
+function showView(viewName) {
+  const views = {
+    discover: elements.discoverView,
+    characters: elements.charactersView,
+    chat: elements.chatView,
+    settings: elements.settingsView
+  };
+  for (const [name, view] of Object.entries(views)) {
+    view.hidden = name !== viewName;
+  }
+  const navItems = [
+    [elements.navDiscover, viewName === "discover" || viewName === "chat"],
+    [elements.navCharacters, viewName === "characters"],
+    [elements.navSettings, viewName === "settings"]
+  ];
+  for (const [button, active] of navItems) {
+    button.classList.toggle("active", active);
+    if (active) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function updateChatCharacter(character) {
+  elements.chatName.textContent = character.name;
+  elements.chatTagline.textContent = `${character.age} · ${character.tagline || "Your story starts here"}`;
+  elements.chatAvatar.textContent = character.symbol || character.name.trim().charAt(0).toUpperCase() || "✦";
+  elements.chatAvatar.className = `character-avatar avatar-${character.theme || "custom"}`;
+  elements.characterSelect.value = character.id;
+}
+
+function openCharacter(characterId) {
+  const next = allCharacters().find((character) => character.id === characterId);
+  if (!next) return;
+  const hasMessages = elements.messages.querySelector(".message") !== null;
+  if (next.id !== activeCharacterId && hasMessages &&
+      !window.confirm("Switching characters starts a fresh chat. Clear the current conversation?")) {
+    elements.characterSelect.value = activeCharacterId;
+    return;
+  }
+  const changed = next.id !== activeCharacterId;
+  activeCharacterId = next.id;
+  localStorage.setItem("afterdark-web-character", activeCharacterId);
+  updateChatCharacter(next);
+  if (changed || !hasMessages) {
+    conversation = [];
+    elements.messages.replaceChildren();
+    const welcome = document.createElement("div");
+    welcome.className = "welcome-message";
+    const icon = document.createElement("span");
+    icon.className = "welcome-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = "✦";
+    const title = document.createElement("h2");
+    title.textContent = `A story with ${next.name}`;
+    const description = document.createElement("p");
+    description.textContent = `${next.tagline || "A new character"} — send a message to begin.`;
+    welcome.append(icon, title, description);
+    elements.messages.append(welcome);
+  }
+  showView("chat");
 }
 
 function renderModelOptions() {
@@ -529,7 +729,11 @@ function createCustomCharacter(formData) {
     pronouns,
     tagline,
     persona,
-    appearance
+    appearance,
+    category: "Custom",
+    categories: ["Custom"],
+    theme: "custom",
+    symbol: name.trim().charAt(0).toUpperCase()
   };
   const updated = [...customCharacters, character];
   localStorage.setItem(CHARACTER_STORAGE_KEY, JSON.stringify(updated));
@@ -541,28 +745,11 @@ elements.confirmAge.addEventListener("click", () => {
   sessionStorage.setItem("afterdark-web-adult-confirmed", "true");
   elements.ageGate.hidden = true;
   elements.app.hidden = false;
+  showView("discover");
 });
 
 elements.characterSelect.addEventListener("change", () => {
-  const oldId = activeCharacterId;
-  const nextId = elements.characterSelect.value;
-  const hasMessages = elements.messages.querySelector(".message") !== null;
-  if (hasMessages && !window.confirm("Changing characters starts a fresh chat. Clear the current conversation?")) {
-    elements.characterSelect.value = oldId;
-    return;
-  }
-  activeCharacterId = nextId;
-  localStorage.setItem("afterdark-web-character", activeCharacterId);
-  conversation = [];
-  elements.messages.replaceChildren();
-  const welcome = document.createElement("div");
-  welcome.className = "welcome-message";
-  const title = document.createElement("h2");
-  title.textContent = `Chat with ${currentCharacter().name}`;
-  const description = document.createElement("p");
-  description.textContent = "Send a message or describe an image to create.";
-  welcome.append(title, description);
-  elements.messages.append(welcome);
+  openCharacter(elements.characterSelect.value);
 });
 
 elements.characterForm.addEventListener("submit", (event) => {
@@ -570,14 +757,38 @@ elements.characterForm.addEventListener("submit", (event) => {
   try {
     const character = createCustomCharacter(new FormData(elements.characterForm));
     renderCharacters();
-    elements.characterSelect.value = character.id;
-    elements.characterSelect.dispatchEvent(new Event("change"));
+    renderDiscovery();
+    renderMyCharacters();
     elements.characterForm.reset();
-    setStatus(`${character.name} was saved in this browser.`);
+    elements.characterCreator.open = false;
+    elements.characterSaveStatus.textContent = `${character.name} was saved in this browser.`;
   } catch (error) {
-    setStatus(error.message);
+    elements.characterSaveStatus.textContent = error.message;
   }
 });
+
+elements.brandHome.addEventListener("click", () => showView("discover"));
+elements.navDiscover.addEventListener("click", () => showView("discover"));
+elements.navCharacters.addEventListener("click", () => {
+  renderMyCharacters();
+  showView("characters");
+});
+elements.navSettings.addEventListener("click", () => showView("settings"));
+elements.backToDiscover.addEventListener("click", () => showView("discover"));
+elements.openSettingsFromChat.addEventListener("click", () => showView("settings"));
+elements.characterSearch.addEventListener("input", renderDiscovery);
+
+function openCharacterCreator() {
+  renderMyCharacters();
+  showView("characters");
+  elements.characterCreator.open = true;
+  elements.characterCreator.scrollIntoView({ behavior: "smooth", block: "center" });
+  elements.characterForm.elements.name.focus();
+}
+
+elements.createFromDiscover.addEventListener("click", openCharacterCreator);
+elements.createFromCharacters.addEventListener("click", openCharacterCreator);
+elements.createFromEmpty.addEventListener("click", openCharacterCreator);
 
 elements.connectButton.addEventListener("click", connectForChat);
 elements.cancelAuth.addEventListener("click", () => authController?.abort());
@@ -641,6 +852,10 @@ elements.imageButton.addEventListener("click", async () => {
 });
 
 renderCharacters();
+renderFilters();
+renderDiscovery();
+renderMyCharacters();
+updateChatCharacter(currentCharacter());
 renderModelOptions();
 if (sessionStorage.getItem("afterdark-web-adult-confirmed") === "true") {
   elements.ageGate.hidden = true;

@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#11101a">
-  <meta name="description" content="An 18+ fictional character chat with free-model chat and image generation options.">
-  <title>AfterDark — Character Chat</title>
+  <meta name="theme-color" content="#100e17">
+  <meta name="description" content="Discover fictional adult characters, create your own, and chat in an original story.">
+  <title>AfterDark — Stories, characters, and chat</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
@@ -22,20 +23,63 @@
   </div>
 
   <main id="app" class="app-shell" hidden>
-    <header class="topbar">
-      <div>
-        <p class="eyebrow">FICTIONAL CHARACTER CHAT</p>
-        <h1>AfterDark</h1>
-      </div>
-      <span class="age-pill">18+</span>
+    <header class="site-header">
+      <button id="brandHome" class="brand" type="button" aria-label="AfterDark home">
+        <span class="brand-icon" aria-hidden="true">✦</span>
+        <span>AfterDark</span>
+      </button>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button id="navDiscover" class="nav-button active" type="button" aria-current="page">Discover</button>
+        <button id="navCharacters" class="nav-button" type="button">My characters</button>
+        <button id="navSettings" class="nav-button" type="button">AI settings</button>
+      </nav>
+      <div class="header-meta"><span class="age-pill">18+</span><span class="profile-mark" aria-hidden="true">A</span></div>
     </header>
 
-    <section class="controls panel" aria-label="Character and model settings">
-      <label>
-        Character
-        <select id="characterSelect"></select>
-      </label>
-      <details class="custom-character">
+    <section id="discoverView" class="page-view">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">A universe of stories</p>
+          <h1>Meet your next<br><span>favorite character.</span></h1>
+          <p class="hero-description">Find a new world, start a conversation, and see where the story takes you.</p>
+        </div>
+        <div class="hero-actions">
+          <label class="search-box">
+            <span aria-hidden="true">⌕</span>
+            <span class="sr-only">Search characters</span>
+            <input id="characterSearch" type="search" placeholder="Search characters or stories…" autocomplete="off">
+          </label>
+          <button id="createFromDiscover" class="button primary" type="button"><span aria-hidden="true">＋</span> Create character</button>
+        </div>
+        <div id="categoryFilters" class="category-filters" aria-label="Character categories"></div>
+      </section>
+
+      <section class="discover-section" aria-labelledby="discoverTitle">
+        <div class="section-heading">
+          <div><p class="eyebrow">Made for your imagination</p><h2 id="discoverTitle">Explore characters</h2></div>
+          <span id="resultCount" class="muted small"></span>
+        </div>
+        <div id="characterGrid" class="character-grid"></div>
+        <p id="noCharacters" class="empty-state" hidden>No characters match that search. Try another name or category.</p>
+      </section>
+      <footer class="disclaimer">
+        <p>Classic images are free where available and rate-limited by the provider. Hosted chat shows free-eligible models and requests a $0 generation budget; an account and available free balance may still be required. Provider safeguards, model licenses, and usage limits apply. No unrestricted output is promised.</p>
+      </footer>
+    </section>
+
+    <section id="charactersView" class="page-view" hidden>
+      <div class="section-heading page-heading">
+        <div><p class="eyebrow">Your story studio</p><h1>My characters</h1><p class="muted">Create and revisit your own fictional adult characters.</p></div>
+        <button id="createFromCharacters" class="button primary" type="button"><span aria-hidden="true">＋</span> New character</button>
+      </div>
+      <div id="myCharacterGrid" class="character-grid"></div>
+      <div id="emptyCharacters" class="empty-state empty-card">
+        <span class="empty-icon" aria-hidden="true">✦</span>
+        <h2>Your cast starts here</h2>
+        <p>Create a character with their own personality, background, and look.</p>
+        <button id="createFromEmpty" class="button secondary" type="button">Create your first character</button>
+      </div>
+      <details id="characterCreator" class="creator-panel panel">
         <summary>Create a character</summary>
         <form id="characterForm" class="character-form">
           <label>Name <input name="name" maxlength="40" required autocomplete="off"></label>
@@ -54,77 +98,90 @@
           <p class="muted small">Profiles are saved only in this browser. Keep characters fictional and adult.</p>
         </form>
       </details>
-      <label id="modelControl" class="model-control">
-        Free chat model
-        <select id="modelSelect" disabled>
-          <option value="">Connect to load models</option>
-        </select>
-      </label>
+      <p id="characterSaveStatus" class="muted small" aria-live="polite"></p>
     </section>
 
-    <section id="accountPanel" class="account-panel panel" aria-label="Pollinations account">
-      <div class="account-copy">
-        <strong id="accountTitle">Chat needs a provider connection</strong>
-        <p id="accountMessage" class="muted">Chat uses free-eligible models with a $0 generation budget; a provider account and available Quest/free balance may still be required.</p>
-      </div>
-      <div class="account-actions">
-        <button id="connectButton" class="button primary">Connect for chat</button>
-        <button id="disconnectButton" class="button secondary" hidden>Disconnect</button>
-      </div>
-      <div id="deviceApproval" class="device-approval" hidden>
-        <p>Approve this device code with Pollinations:</p>
-        <code id="userCode"></code>
-        <a id="approvalLink" class="button secondary" target="_blank" rel="noopener noreferrer">Open approval page</a>
-        <button id="cancelAuth" class="text-button">Cancel</button>
-        <p id="authStatus" class="muted small" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <details class="notebook-panel panel">
-      <summary>Use my self-hosted notebook AI</summary>
-      <div class="notebook-content">
-        <p class="muted small">Connect the HTTPS URL and one-time token shown by the Colab/Kaggle notebook. Your token is stored in this tab only; this connection is used for chat and image generation.</p>
-        <form id="notebookForm" class="notebook-form">
-          <label>Notebook HTTPS URL
-            <input id="notebookUrl" type="url" inputmode="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="url" required>
+    <section id="chatView" class="page-view chat-view" hidden>
+      <div class="chat-heading">
+        <button id="backToDiscover" class="back-button" type="button"><span aria-hidden="true">←</span> Discover</button>
+        <div class="chat-character">
+          <span id="chatAvatar" class="character-avatar avatar-mira" aria-hidden="true">M</span>
+          <div><h1 id="chatName">Mira</h1><p id="chatTagline" class="muted">A playful cyberpunk mechanic</p></div>
+        </div>
+        <div class="chat-tools">
+          <label class="character-switcher">Character<select id="characterSelect"></select></label>
+          <label id="modelControl" class="model-control">Model
+            <select id="modelSelect" disabled><option value="">Connect to load models</option></select>
           </label>
-          <label>Notebook token
-            <input id="notebookToken" type="password" autocomplete="off" required>
-          </label>
-          <div class="notebook-actions">
-            <button id="notebookConnect" class="button secondary" type="submit">Connect notebook</button>
-            <button id="notebookDisconnect" class="text-button" type="button" hidden>Disconnect</button>
+          <button id="openSettingsFromChat" class="icon-button" type="button" aria-label="Open AI settings" title="AI settings">⚙</button>
+        </div>
+      </div>
+      <section class="chat panel" aria-label="Chat">
+        <div id="messages" class="messages" aria-live="polite">
+          <div class="welcome-message">
+            <span class="welcome-icon" aria-hidden="true">✦</span>
+            <h2>Start a story</h2>
+            <p>Say hello to your character and begin a new conversation.</p>
+          </div>
+        </div>
+        <form id="promptForm" class="prompt-form">
+          <label class="sr-only" for="prompt">Message or image prompt</label>
+          <textarea id="prompt" rows="2" maxlength="3000" placeholder="Write a message…" required></textarea>
+          <div class="prompt-actions">
+            <span id="status" class="muted small" aria-live="polite">Connect an AI in settings to start chatting.</span>
+            <div>
+              <button id="imageButton" class="button secondary" type="button">Generate image</button>
+              <button id="sendButton" class="button primary" type="submit" disabled>Send <span aria-hidden="true">↑</span></button>
+            </div>
           </div>
         </form>
-        <p id="notebookStatus" class="muted small" aria-live="polite">Not connected.</p>
-      </div>
-    </details>
-
-    <section class="chat panel" aria-label="Chat">
-      <div id="messages" class="messages" aria-live="polite">
-        <div class="welcome-message">
-          <span class="welcome-icon" aria-hidden="true">✦</span>
-          <h2>Start a story</h2>
-          <p>Choose a character, send a message, or make a free image.</p>
-        </div>
-      </div>
-      <form id="promptForm" class="prompt-form">
-        <label class="sr-only" for="prompt">Message or image prompt</label>
-        <textarea id="prompt" rows="2" maxlength="3000" placeholder="Message or describe an image…" required></textarea>
-        <div class="prompt-actions">
-          <span id="status" class="muted small" aria-live="polite">Free classic images are rate-limited to about one per 45 seconds per IP.</span>
-          <div>
-            <button id="imageButton" class="button secondary" type="button">Generate free image</button>
-            <button id="sendButton" class="button primary" type="submit" disabled>Send</button>
-          </div>
-        </div>
-      </form>
+      </section>
+      <p class="chat-privacy muted small">Your chat is kept in this tab for this session. Provider and notebook terms apply.</p>
     </section>
 
-    <footer class="disclaimer">
-      <p>Image generation uses Pollinations' free classic image service where available. Chat uses your own approved provider account, only models listed as free-eligible, and requests a $0 generation budget. A free/Quest balance may still be required. Limits, availability, moderation, and provider terms may change. No unrestricted output is promised.</p>
-      <p>Do not request sexual content involving minors, non-consenting real people, or other prohibited content. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener noreferrer">Manage provider keys</a></p>
-    </footer>
+    <section id="settingsView" class="page-view settings-view" hidden>
+      <div class="section-heading page-heading">
+        <div><p class="eyebrow">Choose how your AI runs</p><h1>AI settings</h1><p class="muted">Connect a hosted provider or your own notebook GPU.</p></div>
+      </div>
+      <section id="accountPanel" class="account-panel panel" aria-label="Pollinations account">
+        <div class="account-copy">
+          <span class="settings-icon" aria-hidden="true">✦</span>
+          <div><strong id="accountTitle">Chat needs a provider connection</strong>
+          <p id="accountMessage" class="muted">Chat uses free-eligible models with a $0 generation budget; a provider account and available Quest/free balance may still be required.</p></div>
+        </div>
+        <div class="account-actions">
+          <button id="connectButton" class="button primary">Connect hosted AI</button>
+          <button id="disconnectButton" class="button secondary" hidden>Disconnect</button>
+        </div>
+        <div id="deviceApproval" class="device-approval" hidden>
+          <p>Approve this device code with Pollinations:</p>
+          <code id="userCode"></code>
+          <a id="approvalLink" class="button secondary" target="_blank" rel="noopener noreferrer">Open approval page</a>
+          <button id="cancelAuth" class="text-button">Cancel</button>
+          <p id="authStatus" class="muted small" aria-live="polite"></p>
+        </div>
+      </section>
+      <details class="notebook-panel panel">
+        <summary><span class="settings-icon" aria-hidden="true">⌘</span><span><strong>Connect your own notebook</strong><small>Use a Colab or Kaggle GPU for chat and images</small></span></summary>
+        <div class="notebook-content">
+          <p class="muted small">Paste the HTTPS URL and one-time token from the notebook setup. Your token stays in this tab. The free runtime and tunnel can disconnect.</p>
+          <form id="notebookForm" class="notebook-form">
+            <label>Notebook HTTPS URL
+              <input id="notebookUrl" type="url" inputmode="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="url" required>
+            </label>
+            <label>Notebook token
+              <input id="notebookToken" type="password" autocomplete="off" required>
+            </label>
+            <div class="notebook-actions">
+              <button id="notebookConnect" class="button secondary" type="submit">Connect notebook</button>
+              <button id="notebookDisconnect" class="text-button" type="button" hidden>Disconnect</button>
+            </div>
+          </form>
+          <p id="notebookStatus" class="muted small" aria-live="polite">Not connected.</p>
+        </div>
+      </details>
+      <p class="settings-note muted small">Prompts are sent to whichever AI you connect. Review its privacy policy and content rules before use.</p>
+    </section>
   </main>
 </body>
 </html>
