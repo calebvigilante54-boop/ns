@@ -80,6 +80,26 @@
       </div>
     </section>
 
+    <details class="notebook-panel panel">
+      <summary>Use my self-hosted notebook AI</summary>
+      <div class="notebook-content">
+        <p class="muted small">Connect the HTTPS URL and one-time token shown by the Colab/Kaggle notebook. Your token is stored in this tab only; this connection is used for chat and image generation.</p>
+        <form id="notebookForm" class="notebook-form">
+          <label>Notebook HTTPS URL
+            <input id="notebookUrl" type="url" inputmode="url" placeholder="https://your-tunnel.trycloudflare.com" autocomplete="url" required>
+          </label>
+          <label>Notebook token
+            <input id="notebookToken" type="password" autocomplete="off" required>
+          </label>
+          <div class="notebook-actions">
+            <button id="notebookConnect" class="button secondary" type="submit">Connect notebook</button>
+            <button id="notebookDisconnect" class="text-button" type="button" hidden>Disconnect</button>
+          </div>
+        </form>
+        <p id="notebookStatus" class="muted small" aria-live="polite">Not connected.</p>
+      </div>
+    </details>
+
     <section class="chat panel" aria-label="Chat">
       <div id="messages" class="messages" aria-live="polite">
         <div class="welcome-message">

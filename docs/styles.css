@@ -75,6 +75,13 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .device-approval { flex: 1 0 100%; padding-top: 12px; border-top: 1px solid #393244; }
 .device-approval p { margin: 8px 0; }
 .device-approval code { display: inline-block; margin: 5px 12px 10px 0; font-size: 1.3rem; letter-spacing: .12em; color: #ffd1ed; }
+.notebook-panel { padding: 14px; color: #efb5df; }
+.notebook-panel summary { font-weight: 700; }
+.notebook-content { padding-top: 8px; }
+.notebook-content > p { margin: 8px 0; }
+.notebook-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; }
+.notebook-form label { display: grid; gap: 6px; color: #c8c0d0; font-size: .78rem; }
+.notebook-actions { display: flex; gap: 8px; align-items: center; }
 
 .button { border: 0; border-radius: 11px; padding: 10px 14px; font-weight: 700; }
 .button:disabled { opacity: .48; cursor: not-allowed; }
@@ -121,6 +128,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
   .account-panel { align-items: flex-start; }
   .account-actions { width: 100%; margin-left: 0; }
   .account-actions .button { flex: 1; }
+  .notebook-form { grid-template-columns: 1fr; }
+  .notebook-actions .button { flex: 1; }
   .messages { padding: 14px; }
   .message { max-width: 90%; }
   .prompt-actions { align-items: stretch; flex-direction: column; }

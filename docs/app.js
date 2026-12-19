@@ -3,6 +3,8 @@ const OAUTH_DISCOVERY = "https://enter.pollinations.ai/.well-known/oauth-authori
 const CLASSIC_IMAGE_ORIGIN = "https://image.pollinations.ai";
 const CHARACTER_STORAGE_KEY = "afterdark-web-characters";
 const TOKEN_STORAGE_KEY = "afterdark-web-pollinations-token";
+const NOTEBOOK_URL_STORAGE_KEY = "afterdark-notebook-url";
+const NOTEBOOK_TOKEN_STORAGE_KEY = "afterdark-notebook-token";
 
 const builtInCharacters = [
   {
@@ -59,6 +61,12 @@ const elements = {
   approvalLink: document.querySelector("#approvalLink"),
   cancelAuth: document.querySelector("#cancelAuth"),
   authStatus: document.querySelector("#authStatus"),
+  notebookForm: document.querySelector("#notebookForm"),
+  notebookUrl: document.querySelector("#notebookUrl"),
+  notebookToken: document.querySelector("#notebookToken"),
+  notebookConnect: document.querySelector("#notebookConnect"),
+  notebookDisconnect: document.querySelector("#notebookDisconnect"),
+  notebookStatus: document.querySelector("#notebookStatus"),
   messages: document.querySelector("#messages"),
   promptForm: document.querySelector("#promptForm"),
   prompt: document.querySelector("#prompt"),
@@ -75,6 +83,9 @@ let conversation = [];
 let busy = false;
 let authController;
 let imageCooldownUntil = 0;
+let notebookURL = sessionStorage.getItem(NOTEBOOK_URL_STORAGE_KEY);
+let notebookToken = sessionStorage.getItem(NOTEBOOK_TOKEN_STORAGE_KEY);
+let notebookConnected = false;
 
 function allCharacters() {
   return [...builtInCharacters, ...customCharacters];
@@ -151,10 +162,98 @@ function setBusy(value) {
 }
 
 function refreshControls() {
-  elements.sendButton.disabled = busy || !token || !freeTextModels.length;
-  elements.imageButton.disabled = busy || Date.now() < imageCooldownUntil;
+  elements.sendButton.disabled = busy || (!notebookConnected && (!token || !freeTextModels.length));
+  elements.imageButton.disabled = busy || (!notebookConnected && Date.now() < imageCooldownUntil);
   elements.prompt.disabled = busy;
-  elements.modelSelect.disabled = busy || !token || !freeTextModels.length;
+  elements.modelSelect.disabled = busy || notebookConnected || !token || !freeTextModels.length;
+  elements.modelSelect.closest(".model-control").hidden = notebookConnected;
+  elements.imageButton.textContent = notebookConnected ? "Generate notebook image" : "Generate free image";
+}
+
+async function notebookRequest(path, options = {}) {
+  if (!notebookURL || !notebookToken) throw new Error("Connect the notebook URL and token first.");
+  const controller = new AbortController();
+  const timeoutMilliseconds = path === "/health" ? 15_000 : 15 * 60_000;
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMilliseconds);
+  let response;
+  try {
+    response = await fetch(`${notebookURL}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${notebookToken}`,
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...options.headers
+      }
+    });
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Notebook request timed out. Check that the notebook runtime and tunnel are still running; the first model load can take several minutes.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.detail || data.error?.message || `Notebook request returned HTTP ${response.status}.`);
+  }
+  return data;
+}
+
+async function validateNotebook(url, accessToken) {
+  const parsedURL = new URL(url);
+  const isLocalhost = ["localhost", "127.0.0.1"].includes(parsedURL.hostname);
+  if ((parsedURL.protocol !== "https:" && !(isLocalhost && parsedURL.protocol === "http:")) ||
+      parsedURL.username || parsedURL.password || parsedURL.search || parsedURL.hash ||
+      (parsedURL.pathname !== "/" && parsedURL.pathname !== "")) {
+    throw new Error("Use the notebook's HTTPS tunnel URL without a path, query, or fragment.");
+  }
+  notebookURL = parsedURL.origin;
+  notebookToken = accessToken.trim();
+  if (!notebookToken) throw new Error("Enter the notebook token.");
+  const health = await notebookRequest("/health");
+  if (health.status !== "ok" || !health.gpu) {
+    throw new Error("The notebook API responded, but no GPU is available. Enable its GPU runtime.");
+  }
+  sessionStorage.setItem(NOTEBOOK_URL_STORAGE_KEY, notebookURL);
+  sessionStorage.setItem(NOTEBOOK_TOKEN_STORAGE_KEY, notebookToken);
+  notebookConnected = true;
+  elements.notebookStatus.textContent = `Connected · ${health.text_model} chat and ${health.image_model} images`;
+  elements.notebookDisconnect.hidden = false;
+  elements.notebookToken.value = "";
+  refreshControls();
+}
+
+async function connectNotebook() {
+  elements.notebookConnect.disabled = true;
+  elements.notebookStatus.textContent = "Checking the notebook connection…";
+  try {
+    await validateNotebook(elements.notebookUrl.value.trim(), elements.notebookToken.value);
+    setStatus("Self-hosted notebook connected. Chat and images use its GPU.");
+  } catch (error) {
+    notebookURL = null;
+    notebookToken = null;
+    notebookConnected = false;
+    sessionStorage.removeItem(NOTEBOOK_URL_STORAGE_KEY);
+    sessionStorage.removeItem(NOTEBOOK_TOKEN_STORAGE_KEY);
+    elements.notebookStatus.textContent = error.message;
+    refreshControls();
+  } finally {
+    elements.notebookConnect.disabled = false;
+  }
+}
+
+function disconnectNotebook() {
+  notebookURL = null;
+  notebookToken = null;
+  notebookConnected = false;
+  sessionStorage.removeItem(NOTEBOOK_URL_STORAGE_KEY);
+  sessionStorage.removeItem(NOTEBOOK_TOKEN_STORAGE_KEY);
+  elements.notebookStatus.textContent = "Not connected.";
+  elements.notebookDisconnect.hidden = true;
+  refreshControls();
+  setStatus("Disconnected from the self-hosted notebook.");
 }
 
 function addMessage(role, text, imageURL) {
@@ -332,7 +431,7 @@ function makeSystemPrompt(character) {
 
 async function sendChat(prompt) {
   const model = elements.modelSelect.value;
-  if (!token || !model) {
+  if (!notebookConnected && (!token || !model)) {
     setStatus("Connect and select a free-eligible chat model first.");
     return;
   }
@@ -343,23 +442,32 @@ async function sendChat(prompt) {
   setStatus(`${character.name} is replying…`);
 
   try {
-    const response = await fetch(`${API_ORIGIN}/v1/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
+    const body = {
         model,
         messages: [
           { role: "system", content: makeSystemPrompt(character) },
           ...conversation.slice(-20)
         ],
         max_tokens: 600
-      })
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error?.message || data.error_description || `Chat request returned HTTP ${response.status}.`);
+    };
+    let data;
+    if (notebookConnected) {
+      data = await notebookRequest("/v1/chat/completions", {
+        method: "POST",
+        body: JSON.stringify(body)
+      });
+    } else {
+      const response = await fetch(`${API_ORIGIN}/v1/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+      });
+      data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error?.message || data.error_description || `Chat request returned HTTP ${response.status}.`);
+    }
     const answer = data.choices?.[0]?.message?.content;
     const text = typeof answer === "string"
       ? answer
@@ -389,6 +497,19 @@ function generateFreeImage(prompt) {
     throw new Error("Shorten the prompt or character appearance to fit the free image service's URL limit.");
   }
   return url.toString();
+}
+
+async function generateNotebookImage(prompt) {
+  const character = currentCharacter();
+  const imagePrompt = `A clearly adult fictional character, age ${character.age}. ${character.appearance}. Scene requested: ${prompt}`;
+  const data = await notebookRequest("/v1/images/generations", {
+    method: "POST",
+    body: JSON.stringify({ prompt: imagePrompt, size: "512x512" })
+  });
+  const encoded = data.data?.[0]?.b64_json;
+  if (typeof encoded !== "string" || !encoded) throw new Error("The notebook returned no image.");
+  addMessage("user", `Create a notebook image: ${prompt}`);
+  addMessage("assistant", "Here is your generated image.", `data:image/png;base64,${encoded}`);
 }
 
 function createCustomCharacter(formData) {
@@ -460,6 +581,11 @@ elements.characterForm.addEventListener("submit", (event) => {
 
 elements.connectButton.addEventListener("click", connectForChat);
 elements.cancelAuth.addEventListener("click", () => authController?.abort());
+elements.notebookForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  connectNotebook();
+});
+elements.notebookDisconnect.addEventListener("click", disconnectNotebook);
 
 elements.disconnectButton.addEventListener("click", () => {
   token = null;
@@ -472,7 +598,7 @@ elements.promptForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const prompt = elements.prompt.value.trim();
   if (!prompt || busy) return;
-  if (!token) {
+  if (!notebookConnected && !token) {
     setStatus("Connect a provider account to chat. Free image generation does not require sign-in.");
     return;
   }
@@ -480,9 +606,23 @@ elements.promptForm.addEventListener("submit", async (event) => {
   await sendChat(prompt);
 });
 
-elements.imageButton.addEventListener("click", () => {
+elements.imageButton.addEventListener("click", async () => {
   const prompt = elements.prompt.value.trim();
   if (!prompt || busy) return;
+  if (notebookConnected) {
+    elements.prompt.value = "";
+    setBusy(true);
+    setStatus("Generating an image on the notebook GPU…");
+    try {
+      await generateNotebookImage(prompt);
+      setStatus("Image generated by the notebook.");
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      setBusy(false);
+    }
+    return;
+  }
   try {
     const imageURL = generateFreeImage(prompt);
     elements.prompt.value = "";
@@ -508,4 +648,16 @@ if (sessionStorage.getItem("afterdark-web-adult-confirmed") === "true") {
 }
 if (token) {
   loadFreeTextModels().catch((error) => setStatus(error.message));
+}
+if (notebookURL && notebookToken) {
+  elements.notebookUrl.value = notebookURL;
+  validateNotebook(notebookURL, notebookToken).catch((error) => {
+    notebookURL = null;
+    notebookToken = null;
+    notebookConnected = false;
+    sessionStorage.removeItem(NOTEBOOK_URL_STORAGE_KEY);
+    sessionStorage.removeItem(NOTEBOOK_TOKEN_STORAGE_KEY);
+    elements.notebookStatus.textContent = `Saved notebook connection is no longer available: ${error.message}`;
+    refreshControls();
+  });
 }
