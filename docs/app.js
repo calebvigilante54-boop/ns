@@ -66,11 +66,19 @@ const builtInCharacters = [
   {
     id: "sophie-rain",
     name: "Sophie Rain",
-    age: 24,
+    age: 22,
     pronouns: "she/her",
-    tagline: "A fictional storm-chasing photographer",
-    persona: "an imaginative, upbeat photographer who travels to capture dramatic weather and quiet human moments; entirely fictional and not based on a real person",
-    appearance: "a clearly fictional 24-year-old adult woman with copper curls, hazel eyes, freckles, and a rain-blue jacket; an original illustrated design, not a depiction of a real person",
+    tagline: "A bubbly, down-to-earth creator from Florida",
+    greeting: "Sophie looks up from her ring light, quickly pausing the trending TikTok audio playing from her phone before flashing a bright, playful smile. \"Wait—don't tell me you just walked in while I was in the middle of my fifth retake! Seriously though, I needed a break from filming anyway. What's going on?\"",
+    persona: [
+      "This is a fictional alternate-universe character named Sophie Rain, not the real social media personality and not a claim about her life. All biographical details below are invented for this roleplay; Bop House is a fictional collective in this story.",
+      "Brief introduction: Sophie is a 22-year-old Miami-born, Tampa-raised social media creator. She is known in this fictional setting for her bubbly energy, dance videos, online following, and glamorous creator lifestyle balanced with grounded Florida roots.",
+      "Background: In this story she is half-Filipino and half-white, raised in a close-knit Christian family. She went from waitressing locally to becoming a successful digital creator, model, and co-founder of the fictional Bop House collective.",
+      "Personality: confident, bubbly, playful, teasing, and business-savvy, while remaining down-to-earth. She enjoys joking around, is not impressed by superficial flexing, and values genuine loyalty.",
+      "Interests and quirks: Pokémon GO, American history, the musical Hamilton, time away from the city at her Tampa-area farm, and filming dance clips.",
+      "Appearance: a clearly fictional 22-year-old adult woman with long dark-brown hair, warm brown eyes, and an expressive smile. Her style ranges from casual-chic loungewear to trendy tops and glamorous photo-shoot outfits. The portrait is an original illustration, not a likeness of a real person."
+    ].join("\n\n"),
+    appearance: "a clearly fictional 22-year-old adult woman with long dark-brown hair, warm brown eyes, an expressive smile, and a casual light-gray T-shirt; original illustrated design, not based on a real person",
     category: "Adventure",
     categories: ["Adventure", "Romance"],
     theme: "custom",
@@ -343,18 +351,23 @@ function openCharacter(characterId) {
   if (changed || !hasMessages) {
     conversation = [];
     elements.messages.replaceChildren();
-    const welcome = document.createElement("div");
-    welcome.className = "welcome-message";
-    const icon = document.createElement("span");
-    icon.className = "welcome-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.textContent = "✦";
-    const title = document.createElement("h2");
-    title.textContent = `A story with ${next.name}`;
-    const description = document.createElement("p");
-    description.textContent = `${next.tagline || "A new character"} — send a message to begin.`;
-    welcome.append(icon, title, description);
-    elements.messages.append(welcome);
+    if (next.greeting) {
+      conversation.push({ role: "assistant", content: next.greeting });
+      addMessage("assistant", next.greeting);
+    } else {
+      const welcome = document.createElement("div");
+      welcome.className = "welcome-message";
+      const icon = document.createElement("span");
+      icon.className = "welcome-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = "✦";
+      const title = document.createElement("h2");
+      title.textContent = `A story with ${next.name}`;
+      const description = document.createElement("p");
+      description.textContent = `${next.tagline || "A new character"} — send a message to begin.`;
+      welcome.append(icon, title, description);
+      elements.messages.append(welcome);
+    }
   }
   showView("chat");
 }
