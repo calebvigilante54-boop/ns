@@ -83,7 +83,7 @@ const builtInCharacters = [
     categories: ["Adventure", "Romance"],
     theme: "custom",
     symbol: "☔",
-    image: "./images/sophie-rain.svg"
+    image: "./images/Sophie%20Rain.svg"
   }
 ];
 
