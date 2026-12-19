@@ -3,6 +3,10 @@ name: Build unsigned iOS IPA
 on:
   push:
     branches: [main]
+    paths:
+      - "Sources/AfterDark/**"
+      - "project.yml"
+      - ".github/workflows/ios-build.yml"
   workflow_dispatch:
 
 permissions:

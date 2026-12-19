@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11101a">
+  <meta name="description" content="An 18+ fictional character chat with free-model chat and image generation options.">
+  <title>AfterDark — Character Chat</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div id="ageGate" class="age-gate">
+    <section class="age-card" aria-labelledby="ageTitle">
+      <div class="brand-mark" aria-hidden="true">✦</div>
+      <p class="eyebrow">FICTIONAL CHARACTER CHAT</p>
+      <h1 id="ageTitle">AfterDark</h1>
+      <p>This site is intended for adults 18 and older. All characters must be fictional adults. Provider safeguards and content policies still apply.</p>
+      <p class="muted small">Age confirmation is not identity verification.</p>
+      <button id="confirmAge" class="button primary">I am 18 or older</button>
+    </section>
+  </div>
+
+  <main id="app" class="app-shell" hidden>
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">FICTIONAL CHARACTER CHAT</p>
+        <h1>AfterDark</h1>
+      </div>
+      <span class="age-pill">18+</span>
+    </header>
+
+    <section class="controls panel" aria-label="Character and model settings">
+      <label>
+        Character
+        <select id="characterSelect"></select>
+      </label>
+      <details class="custom-character">
+        <summary>Create a character</summary>
+        <form id="characterForm" class="character-form">
+          <label>Name <input name="name" maxlength="40" required autocomplete="off"></label>
+          <div class="form-pair">
+            <label>Age (18+) <input name="age" type="number" min="18" max="100" value="25" required></label>
+            <label>Pronouns <input name="pronouns" maxlength="30" value="they/them"></label>
+          </div>
+          <label>Short description <input name="tagline" maxlength="100" placeholder="e.g. Curious oceanographer"></label>
+          <label>Persona
+            <textarea name="persona" rows="3" maxlength="1200" placeholder="Personality, background, and speaking style" required></textarea>
+          </label>
+          <label>Appearance for images
+            <textarea name="appearance" rows="3" maxlength="1200" placeholder="Describe this fictional adult's appearance" required></textarea>
+          </label>
+          <button class="button secondary" type="submit">Save character</button>
+          <p class="muted small">Profiles are saved only in this browser. Keep characters fictional and adult.</p>
+        </form>
+      </details>
+      <label id="modelControl" class="model-control">
+        Free chat model
+        <select id="modelSelect" disabled>
+          <option value="">Connect to load models</option>
+        </select>
+      </label>
+    </section>
+
+    <section id="accountPanel" class="account-panel panel" aria-label="Pollinations account">
+      <div class="account-copy">
+        <strong id="accountTitle">Chat needs a provider connection</strong>
+        <p id="accountMessage" class="muted">Chat uses free-eligible models with a $0 generation budget; a provider account and available Quest/free balance may still be required.</p>
+      </div>
+      <div class="account-actions">
+        <button id="connectButton" class="button primary">Connect for chat</button>
+        <button id="disconnectButton" class="button secondary" hidden>Disconnect</button>
+      </div>
+      <div id="deviceApproval" class="device-approval" hidden>
+        <p>Approve this device code with Pollinations:</p>
+        <code id="userCode"></code>
+        <a id="approvalLink" class="button secondary" target="_blank" rel="noopener noreferrer">Open approval page</a>
+        <button id="cancelAuth" class="text-button">Cancel</button>
+        <p id="authStatus" class="muted small" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="chat panel" aria-label="Chat">
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="welcome-message">
+          <span class="welcome-icon" aria-hidden="true">✦</span>
+          <h2>Start a story</h2>
+          <p>Choose a character, send a message, or make a free image.</p>
+        </div>
+      </div>
+      <form id="promptForm" class="prompt-form">
+        <label class="sr-only" for="prompt">Message or image prompt</label>
+        <textarea id="prompt" rows="2" maxlength="3000" placeholder="Message or describe an image…" required></textarea>
+        <div class="prompt-actions">
+          <span id="status" class="muted small" aria-live="polite">Free classic images are rate-limited to about one per 45 seconds per IP.</span>
+          <div>
+            <button id="imageButton" class="button secondary" type="button">Generate free image</button>
+            <button id="sendButton" class="button primary" type="submit" disabled>Send</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <footer class="disclaimer">
+      <p>Image generation uses Pollinations' free classic image service where available. Chat uses your own approved provider account, only models listed as free-eligible, and requests a $0 generation budget. A free/Quest balance may still be required. Limits, availability, moderation, and provider terms may change. No unrestricted output is promised.</p>
+      <p>Do not request sexual content involving minors, non-consenting real people, or other prohibited content. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener noreferrer">Manage provider keys</a></p>
+    </footer>
+  </main>
+</body>
+</html>
